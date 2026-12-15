@@ -1,0 +1,230 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0e1a"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon.svg">
+<title>NEXUS AI</title>
+<style>
+:root{--bg:#0a0e1a;--p:#121830;--b:#243056;--t:#e8ecff;--m:#8b97c4;--a:#00e5ff;--r:#ff3b5c;--g:#2ee59d}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--t);font:16px system-ui,sans-serif;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--b)}
+header h1{flex:1;margin:0;font-size:18px;letter-spacing:2px;color:var(--a)}
+button{font:inherit;color:var(--t);background:var(--p);border:1px solid var(--b);border-radius:12px;padding:8px 12px}
+button.pri{background:var(--a);color:#001018;border:0;font-weight:700}
+#chat{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:88%;padding:10px 12px;border-radius:14px;line-height:1.4;word-wrap:break-word;overflow-wrap:anywhere}
+.u{align-self:flex-end;background:#16407a}.n{align-self:flex-start;background:var(--p);border:1px solid var(--b)}.e{border-color:var(--r)}
+.m a{color:var(--a)}
+#ex{margin:0 12px;border:1px solid var(--b);border-radius:12px;background:var(--p);display:none}
+#ex summary{padding:8px 12px;color:var(--m);font-size:14px}
+#st{padding:0 12px 8px;max-height:28vh;overflow-y:auto;font-size:13px;color:var(--m)}
+#st div{padding:2px 0}.th{font-style:italic}
+#sug{display:flex;gap:8px;flex-wrap:wrap}#sug button{font-size:14px;color:var(--m)}
+form{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--b)}
+#in{flex:1;min-width:0;font-size:16px;background:var(--p);color:var(--t);border:1px solid var(--b);border-radius:12px;padding:10px}
+#stop{display:none;background:var(--r);border:0;font-weight:800;margin:0 12px 8px;padding:12px}
+dialog{background:var(--p);color:var(--t);border:1px solid var(--a);border-radius:16px;width:min(92vw,460px);max-height:86vh;overflow-y:auto}
+dialog::backdrop{background:#000a}
+dialog label{display:block;margin:10px 0 4px;color:var(--m);font-size:14px}
+dialog input,dialog select,dialog textarea{width:100%;font-size:16px;background:var(--bg);color:var(--t);border:1px solid var(--b);border-radius:10px;padding:9px}
+.row{display:flex;gap:8px;margin-top:14px;justify-content:flex-end}
+.it{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--b);font-size:14px}
+h3{margin:14px 0 4px;color:var(--a);font-size:15px}small{color:var(--m)}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--a);color:#001018;padding:8px 14px;border-radius:20px;display:none;z-index:9}
+:root[data-x]{}
+@media (prefers-color-scheme:light){:root{--bg:#f3f6ff;--p:#fff;--b:#c9d3f2;--t:#0e1530;--m:#55608a;--a:#0077b6}.u{background:#cfe3ff}button.pri{color:#fff}}
+</style></head><body>
+<header><h1>NEXUS AI</h1><button id="bm">🧠</button><button id="bc">⚙</button></header>
+<div id="chat"></div>
+<details id="ex" open><summary>⚙ Execução</summary><div id="st"></div></details>
+<button id="stop">⛔ PARAR TUDO</button>
+<form id="f"><button type="button" id="mic">🎤</button><input id="in" placeholder="Peça uma tarefa…" autocomplete="off" enterkeyhint="send"><button class="pri" id="go">➤</button></form>
+
+<dialog id="dlg"><b id="dt"></b><p id="dx" style="white-space:pre-wrap"></p><input id="di"><div class="row"><button id="dno"></button><button class="pri" id="dok"></button></div></dialog>
+
+<dialog id="cfg"><b>⚙ Configurações</b>
+<label>Cérebro (IA gratuita)</label><select id="cp"><option value="gemini">Google Gemini (grátis)</option><option value="groq">Groq (grátis)</option><option value="openrouter">OpenRouter (modelos :free)</option><option value="custom">Outro (compatível OpenAI)</option></select>
+<small id="chelp"></small>
+<label>Chave de API</label><input id="ck" type="password" autocomplete="off">
+<label>Modelo</label><input id="cm"><label id="clu">Endereço da API</label><input id="cu" placeholder="https://.../v1">
+<label><input type="checkbox" id="cf" style="width:auto"> Falar as respostas</label>
+<label><input type="checkbox" id="cc" style="width:auto"> Modo cuidadoso (confirma toda ação)</label>
+<label><input type="checkbox" id="cl" style="width:auto"> Mostrar plano antes de tarefas importantes</label>
+<small>A chave fica só neste aparelho. Planos gratuitos e nomes de modelos mudam: confira no site do serviço.</small>
+<div class="row"><button id="ct">Testar IA</button><button class="pri" id="cs">Salvar</button></div></dialog>
+
+<dialog id="mem"><b>🧠 Memória e arquivos</b><div id="mb"></div><div class="row"><button id="mx">Apagar tudo</button><button class="pri" id="mc">Fechar</button></div></dialog>
+<div id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(https?:\/\/[^\s<)]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/\n/g,'<br>');
+const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{toast('Armazenamento cheio: apague arquivos antigos')}}};
+const PRE={gemini:{url:'',modelo:'gemini-2.5-flash',help:'Chave grátis em aistudio.google.com/apikey'},groq:{url:'https://api.groq.com/openai/v1',modelo:'llama-3.3-70b-versatile',help:'Chave grátis em console.groq.com/keys'},openrouter:{url:'https://openrouter.ai/api/v1',modelo:'meta-llama/llama-3.3-70b-instruct:free',help:'Chave em openrouter.ai/keys; use modelos terminados em :free'},custom:{url:'',modelo:'',help:'Qualquer serviço compatível com OpenAI'}};
+let cfg={prov:'gemini',key:'',modelo:PRE.gemini.modelo,url:'',falar:true,cuidadoso:false,plano:true,...LS.get('cfg',{})};
+let mem={prefs:{},projetos:[],rotinas:[],notas:[],arquivos:[],chat:[],tarefas:[],...LS.get('mem',{})};
+const save=()=>{LS.set('cfg',cfg);LS.set('mem',mem)};
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',2600)}
+let busy=false,stopped=false,ctl=null;
+class Stop extends Error{}
+const chk=()=>{if(stopped)throw new Stop('parado')};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---------- diálogo ---------- */
+function dlg(t,x,{input=false,ok='Autorizar',no='Negar'}={}){return new Promise(res=>{const d=$('#dlg'),i=$('#di');$('#dt').textContent=t;$('#dx').textContent=x;i.style.display=input?'block':'none';i.value='';$('#dok').textContent=ok;$('#dno').textContent=no;d.showModal();const f=v=>{d.close();res(v)};$('#dok').onclick=()=>f(input?i.value:true);$('#dno').onclick=()=>f(input?'':false);d.oncancel=()=>f(input?'':false)})}
+
+/* ---------- IA ---------- */
+const merge=m=>m.reduce((o,x)=>{o.length&&o[o.length-1].role===x.role?o[o.length-1].content+='\n\n'+x.content:o.push({...x});return o},[]);
+async function llm(system,msgs,json=true){
+  const m=merge(msgs);let useJson=json;
+  for(let i=0;i<4;i++){
+    let r,d;
+    try{
+      if(cfg.prov==='gemini'){
+        r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${cfg.modelo}:generateContent`,{method:'POST',signal:ctl?.signal,headers:{'content-type':'application/json','x-goog-api-key':cfg.key},body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:m.map(x=>({role:x.role==='user'?'user':'model',parts:[{text:x.content}]})),generationConfig:{temperature:.2,...(useJson&&{responseMimeType:'application/json'})}})});
+      }else{
+        const u=((cfg.url||PRE[cfg.prov].url)||'').replace(/\/$/,'')+'/chat/completions';
+        r=await fetch(u,{method:'POST',signal:ctl?.signal,headers:{'content-type':'application/json',...(cfg.key&&{authorization:'Bearer '+cfg.key})},body:JSON.stringify({model:cfg.modelo,temperature:.2,max_tokens:3000,...(useJson&&{response_format:{type:'json_object'}}),messages:[{role:'system',content:system},...m]})});
+      }
+    }catch(e){if(e.name==='AbortError')throw new Stop();if(i<3){await sleep(1500*(i+1));continue}throw new Error('Sem conexão com a IA: '+e.message)}
+    d=await r.json().catch(()=>({}));
+    if(r.ok)return cfg.prov==='gemini'?(d.candidates?.[0]?.content?.parts||[]).map(p=>p.text).join(''):(d.choices?.[0]?.message?.content||'');
+    const msg=d.error?.message||JSON.stringify(d).slice(0,250);
+    if(r.status===400&&useJson&&/json|response_format/i.test(msg)){useJson=false;continue}
+    if([429,500,502,503].includes(r.status)&&i<3){await sleep(3000*(i+1));continue}
+    throw new Error(`Erro ${r.status}: ${msg}`)
+  }
+  throw new Error('A IA não respondeu. Tente de novo em instantes (limite gratuito?).')
+}
+
+/* ---------- arquivos ---------- */
+const uniq=(n,list,key='nome')=>{let b=n,i=2;const [s,e]=n.includes('.')?[n.slice(0,n.lastIndexOf('.')),n.slice(n.lastIndexOf('.'))]:[n,''];while(list.some(x=>x[key].toLowerCase()===b.toLowerCase()))b=`${s} (${i++})${e}`;return b};
+const safeName=(n,ext)=>{n=String(n||'arquivo').replace(/[\\/:*?"<>|]/g,'-').trim();return n.toLowerCase().endsWith(ext)?n:n+ext};
+const findF=n=>mem.arquivos.find(f=>f.nome.toLowerCase()===String(n).toLowerCase())||mem.arquivos.find(f=>f.nome.toLowerCase().includes(String(n).toLowerCase()));
+const csv=(c,l)=>[c,...l].map(r=>(Array.isArray(r)?r:[r]).map(x=>`"${String(x??'').replace(/"/g,'""')}"`).join(';')).join('\r\n');
+function baixar(f){const P=window.Capacitor?.isNativePlatform?.()&&window.Capacitor.Plugins;if(P?.Filesystem&&P?.Share){(async()=>{try{const w=await P.Filesystem.writeFile({path:f.nome,data:(f.bom?'\ufeff':'')+f.conteudo,directory:'CACHE',encoding:'utf8'});await P.Share.share({title:f.nome,url:w.uri})}catch(e){toast('Erro ao compartilhar')}})();return}const blob=new Blob([f.bom?'\ufeff'+f.conteudo:f.conteudo],{type:f.mime}),file=new File([blob],f.nome,{type:f.mime});
+  if(navigator.canShare?.({files:[file]}))navigator.share({files:[file]}).catch(()=>{});else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=f.nome;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}}
+function addFile(f){f.nome=uniq(f.nome,mem.arquivos);mem.arquivos.push(f);save();addMsg('n',`📁 Arquivo criado: <b>${esc(f.nome)}</b>`,true,()=>baixar(f),'⬇ Baixar / compartilhar');return f.nome}
+
+/* ---------- web (grátis, via leitor público) ---------- */
+async function jina(u,n=6000){const r=await fetch('https://r.jina.ai/'+u,{signal:ctl?.signal});if(!r.ok)throw new Error('HTTP '+r.status);return (await r.text()).slice(0,n)}
+async function wiki(q){const r=await fetch(`https://pt.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrlimit=3&prop=extracts|info&inprop=url&exintro=1&explaintext=1&format=json&origin=*`,{signal:ctl?.signal});const d=await r.json();return Object.values(d.query?.pages||{}).map(p=>`# ${p.title}\n${p.canonicalurl}\n${(p.extract||'').slice(0,900)}`).join('\n\n')}
+
+/* ---------- ferramentas ---------- */
+const T={};const tool=(n,d,p,r,f)=>T[n]={d,p,r,f};
+const arr=x=>Array.isArray(x)?x:(typeof x==='string'?JSON.parse(x):[]);
+tool('data_hora','Data e hora atuais',{},'leitura',()=>new Date().toLocaleString('pt-BR',{dateStyle:'full',timeStyle:'short'}));
+tool('calcular','Calcula uma expressão matemática',{expressao:'ex.: 2*(3+4)'},'leitura',({expressao})=>{const e=String(expressao).replace(/\^/g,'**').replace(/,/g,'.');if(!/^[\d+\-*/().%\s*]+$/.test(e))throw new Error('Expressão inválida');return String(Function('"use strict";return('+e+')')())});
+tool('web_pesquisar','Pesquisa na internet (resultados com título, link e trecho)',{consulta:'texto'},'leitura',async({consulta})=>{let o='';try{o=await jina('https://html.duckduckgo.com/html/?q='+encodeURIComponent(consulta),5000)}catch{}
+  if(o.length<300){try{o=await wiki(consulta)}catch(e){throw new Error('Busca indisponível: '+e.message)}}return o||'Nada encontrado.'});
+tool('web_ler','Lê o texto de uma página da internet pelo link',{url:'https://...',max_chars:'padrão 6000'},'leitura',({url,max_chars})=>jina(url,+max_chars||6000));
+tool('mostrar_link','Mostra ao usuário um link para tocar e abrir (use para abrir sites, mapas, apps)',{url:'https://...',texto:'rótulo'},'baixo',({url,texto})=>{addMsg('n',`🔗 ${esc(texto||url)}`,true,()=>window.open(url,'_blank','noopener'),'Abrir');return 'Link exibido ao usuário.'});
+tool('criar_nota','Cria/atualiza uma nota de texto',{titulo:'título',texto:'conteúdo'},'baixo',({titulo,texto})=>{const n=mem.notas.find(x=>x.titulo.toLowerCase()===titulo.toLowerCase());n?n.texto=texto:mem.notas.push({titulo,texto,t:Date.now()});save();return 'Nota salva: '+titulo});
+tool('listar_notas','Lista os títulos das notas',{},'leitura',()=>mem.notas.map(n=>n.titulo).join('\n')||'(nenhuma)');
+tool('ler_nota','Lê uma nota',{titulo:'título'},'leitura',({titulo})=>{const n=mem.notas.find(x=>x.titulo.toLowerCase().includes(titulo.toLowerCase()));if(!n)throw new Error('Nota não encontrada');return n.texto});
+tool('apagar_nota','Apaga uma nota',{titulo:'título'},'alto',({titulo})=>{const k=mem.notas.length;mem.notas=mem.notas.filter(x=>x.titulo.toLowerCase()!==titulo.toLowerCase());save();return k-mem.notas.length?'Apagada.':'Não encontrada.'});
+tool('criar_planilha','Cria planilha (.csv, abre no Excel/Planilhas)',{nome:'nome',colunas:'lista de cabeçalhos',linhas:'lista de listas'},'baixo',({nome,colunas,linhas})=>'Criada: '+addFile({nome:safeName(nome,'.csv'),mime:'text/csv',bom:1,conteudo:csv(arr(colunas),arr(linhas))}));
+tool('planilha_adicionar_linhas','Acrescenta linhas a uma planilha criada',{nome:'nome',linhas:'lista de listas'},'baixo',({nome,linhas})=>{const f=findF(nome);if(!f)throw new Error('Planilha não encontrada');f.conteudo+='\r\n'+csv([],arr(linhas)).replace(/^\r\n/,'');save();return 'Linhas adicionadas a '+f.nome});
+tool('criar_documento','Cria documento (.doc, abre no Word/Docs)',{nome:'nome',titulo:'título',texto:'texto; parágrafos separados por linha em branco'},'baixo',({nome,titulo,texto})=>'Criado: '+addFile({nome:safeName(nome,'.doc'),mime:'application/msword',conteudo:`<html><head><meta charset="utf-8"></head><body><h1>${esc(titulo)}</h1>${String(texto).split(/\n+/).map(p=>`<p>${esc(p)}</p>`).join('')}</body></html>`}));
+tool('listar_arquivos','Lista arquivos criados pela NEXUS',{},'leitura',()=>mem.arquivos.map(f=>f.nome).join('\n')||'(nenhum)');
+tool('ler_arquivo','Lê o conteúdo de um arquivo criado',{nome:'nome',max_chars:'padrão 6000'},'leitura',({nome,max_chars})=>{const f=findF(nome);if(!f)throw new Error('Arquivo não encontrado');return f.conteudo.slice(0,+max_chars||6000)});
+tool('apagar_arquivo','Apaga um arquivo criado',{nome:'nome'},'alto',({nome})=>{const f=findF(nome);if(!f)throw new Error('Arquivo não encontrado');mem.arquivos=mem.arquivos.filter(x=>x!==f);save();return 'Apagado: '+f.nome});
+tool('lembrete','Agenda um aviso (funciona com o app aberto)',{minutos:'número',texto:'mensagem'},'medio',async({minutos,texto})=>{if('Notification'in window&&Notification.permission==='default')await Notification.requestPermission();setTimeout(()=>{try{new Notification('NEXUS',{body:texto})}catch{}toast('⏰ '+texto);speak(texto)},Math.max(.1,+minutos)*60000);return `Aviso em ${minutos} min (mantenha o app aberto).`});
+tool('lembrar','Guarda preferência que o USUÁRIO pediu (nunca senhas)',{chave:'nome',valor:'valor'},'baixo',({chave,valor})=>{mem.prefs[chave]=valor;save();return 'Lembrado.'});
+tool('esquecer','Remove item da memória',{chave:'nome'},'baixo',({chave})=>{delete mem.prefs[chave];save();return 'Esquecido.'});
+tool('listar_memoria','Lista memória',{},'leitura',()=>JSON.stringify({prefs:mem.prefs,projetos:mem.projetos,rotinas:mem.rotinas}));
+tool('salvar_projeto','Registra projeto',{nome:'nome',descricao:'resumo',status:'status'},'baixo',({nome,descricao,status})=>{mem.projetos=mem.projetos.filter(p=>p.nome!==nome);mem.projetos.push({nome,descricao:descricao||'',status:status||'em andamento'});save();return 'Projeto salvo.'});
+tool('salvar_rotina','Salva rotina repetível',{nome:'nome',instrucao:'o que fazer'},'baixo',({nome,instrucao})=>{mem.rotinas=mem.rotinas.filter(p=>p.nome!==nome);mem.rotinas.push({nome,instrucao});save();return 'Rotina salva.'});
+tool('perguntar_usuario','Pergunta algo ESSENCIAL ao usuário',{pergunta:'texto'},'leitura',async({pergunta})=>'Resposta do usuário: '+(await dlg('❓ NEXUS pergunta',pergunta,{input:true,ok:'Responder',no:'Pular'})||'(sem resposta)'));
+const descTools=()=>Object.entries(T).map(([n,t])=>`- ${n}(${Object.entries(t.p).map(([k,v])=>k+': '+v).join(', ')}) -> ${t.d} [risco: ${t.r}]`).join('\n');
+
+/* ---------- agente ---------- */
+const SYS=`Você é a NEXUS AI, agente autônomo em um CELULAR (app web). Fala português do Brasil. Você EXECUTA tarefas chamando ferramentas: planejar → executar → ler resultados → verificar → corrigir → concluir.
+Você NÃO controla outros apps nem a tela do celular: só usa as ferramentas abaixo (notas, arquivos, planilhas, documentos, pesquisa e leitura web, links, lembretes, memória). Se o pedido exigir algo fora disso, diga com honestidade o que não dá e ofereça a alternativa mais próxima (ex.: criar a planilha e mostrar para baixar).
+FORMATO OBRIGATÓRIO: responda SOMENTE com um objeto JSON válido:
+{"pensamento":"curto","plano":["passo"],"acoes":[{"ferramenta":"nome","args":{},"descricao":"frase curta"}],"concluido":false,"resposta":"","fala":""}
+- "plano": só na PRIMEIRA resposta de tarefas com várias etapas; depois [].
+- "acoes": no máximo 5, em ordem; se depende do resultado anterior, envie só até ela.
+- "concluido": true só quando o objetivo foi atingido e VERIFICADO (ou se for só conversa).
+- "resposta": texto final: o que foi feito, nomes dos arquivos e os resultados pedidos. NUNCA invente dados, preços ou fontes; cite links reais lidos.
+- "fala": 1 a 2 frases para ler em voz alta.
+FERRAMENTAS:
+<<F>>
+ESTRATÉGIA: prefira ferramentas diretas; para pesquisas use web_pesquisar e web_ler (2-3 fontes) e escreva o resumo com suas palavras; confira com listar_arquivos/ler_arquivo; se algo falhar, tente outra abordagem (no máximo 2 vezes a mesma ação); use perguntar_usuario só se faltar informação essencial; se o usuário RECUSAR uma ação, pare e ofereça alternativa; nunca guarde senhas; ofereça salvar_rotina em tarefas repetitivas.`;
+const IMPORTANT=['apag','exclu','delet','lembrete'];
+const parse=raw=>{let t=(raw||'').replace(/^```(?:json)?|```$/gm,'').trim();const i=t.indexOf('{'),j=t.lastIndexOf('}');if(i<0||j<=i)return null;t=t.slice(i,j+1);for(const c of[t,t.replace(/,\s*([}\]])/g,'$1')]){try{const d=JSON.parse(c);return d&&typeof d==='object'?d:null}catch{}}return null};
+const trunc=(s,n)=>{s=String(s);return s.length>n?s.slice(0,n)+'…':s};
+function ctxBlock(){const L=[`Data/hora: ${new Date().toLocaleString('pt-BR',{dateStyle:'full',timeStyle:'short'})}`];
+  if(Object.keys(mem.prefs).length)L.push('Preferências: '+JSON.stringify(mem.prefs));
+  if(mem.projetos.length)L.push('Projetos: '+mem.projetos.slice(0,8).map(p=>`${p.nome} (${p.status}): ${p.descricao}`).join('; '));
+  if(mem.rotinas.length)L.push('Rotinas salvas: '+mem.rotinas.slice(0,10).map(r=>`${r.nome}: ${r.instrucao}`).join(' || '));
+  if(mem.arquivos.length)L.push('Arquivos: '+mem.arquivos.map(f=>f.nome).join(', '));
+  if(mem.chat.length)L.push('Conversa recente:\n'+mem.chat.slice(-6).map(c=>`${c.p}: ${trunc(c.t,300)}`).join('\n'));return L.join('\n')}
+const compact=(m,lim=40000)=>{const o=m.map(x=>({...x}));let tot=o.reduce((a,x)=>a+x.content.length,0);for(let i=1;i<o.length-2&&tot>lim;i++){const c=o[i].content;if(c.length>400){o[i].content=c.slice(0,400)+'… [resumido]';tot-=c.length-400}}return o};
+let sn=0;
+async function exec(a){const name=String(a.ferramenta||''),args=a.args||{},desc=String(a.descricao||name),k=++sn,t=T[name];
+  if(!t||typeof args!=='object'){step(k,desc,'erro');return[false,`ERRO: ferramenta '${name}' inexistente. Disponíveis: ${Object.keys(T).join(', ')}`]}
+  if(t.r==='alto'||(t.r==='medio')||(cfg.cuidadoso&&t.r!=='leitura')){step(k,desc,'aguardando');
+    if(!await dlg('🔒 Autorização necessária',`A NEXUS quer executar:\n\n▶ ${desc}\n\nFerramenta: ${name}\nParâmetros: ${trunc(JSON.stringify(args),400)}`)){chk();step(k,desc,'recusado');return[false,'RECUSADO PELO USUÁRIO. Não repita; explique e ofereça alternativa.']}}
+  step(k,desc,'executando');
+  try{chk();const o=await t.f(args);step(k,desc,'ok');return[true,trunc(o??'ok',3500)]}
+  catch(e){if(e instanceof Stop||e.name==='AbortError')throw new Stop();step(k,desc,'erro',e.message);return[false,`ERRO em ${name}: ${e.message}. Parâmetros: ${Object.keys(t.p).join(', ')}`]}}
+async function run(text){
+  if(busy)return;if(!cfg.key&&cfg.prov!=='custom'){toast('Configure sua chave grátis');openCfg();return}
+  busy=true;stopped=false;ctl=new AbortController();ui(true);addMsg('u',esc(text),true);$('#st').innerHTML='';$('#ex').style.display='block';sn=0;
+  const task={c:text,s:'concluída'};let summary='';
+  try{const sys=SYS.replace('<<F>>',descTools());let msgs=[{role:'user',content:`TAREFA DO USUÁRIO: ${text}\n\n=== CONTEXTO ===\n${ctxBlock()}`}];
+    let shown=false,consec=0,bad=0,done=false;
+    for(let it=0;it<20&&!done;it++){chk();setStatus('Pensando…');
+      const raw=await llm(sys,compact(msgs));chk();const d=parse(raw);
+      if(!d){if(++bad>=3)throw new Error('A IA não respondeu no formato esperado. Tente outro modelo nas configurações.');msgs.push({role:'assistant',content:raw||'(vazio)'},{role:'user',content:'Resposta inválida. Responda SOMENTE com o objeto JSON combinado.'});continue}
+      msgs.push({role:'assistant',content:raw});
+      if(Array.isArray(d.plano)&&d.plano.length&&!shown){shown=true;const L=d.plano.map((p,i)=>`${i+1}. ${p}`).join('\n');log('📋 Plano:\n'+L);
+        if(cfg.plano&&IMPORTANT.some(w=>L.toLowerCase().includes(w))&&!await dlg('📋 Confirmar plano',L+'\n\nPosso executar?',{ok:'Executar',no:'Cancelar'})){chk();summary='Plano cancelado. Nada foi executado.';task.s='cancelada';addMsg('n',summary,true);break}}
+      if(d.pensamento)log('💭 '+d.pensamento,'th');
+      const acoes=Array.isArray(d.acoes)?d.acoes.slice(0,5):[];const res=[];let failed=false;
+      for(const a of acoes){if(!a||typeof a!=='object')continue;const[ok,obs]=await exec(a);res.push(`${res.length+1}. ${a.ferramenta} -> ${ok?'OK':'FALHOU'}: ${obs}`);if(!ok){failed=true;break}await sleep(250)}
+      consec=failed?consec+1:0;if(consec>=5)throw new Error('Muitas falhas seguidas; interrompi por segurança.');
+      if(d.concluido&&!failed){summary=String(d.resposta||'Tarefa concluída.');addMsg('n',fmt(summary),true);speak(d.fala||summary);done=true;break}
+      msgs.push({role:'user',content:acoes.length?'RESULTADOS:\n'+res.join('\n')+'\n\nVerifique se o objetivo foi atingido. Se algo falhou, corrija com outra abordagem. Se tudo pronto, conclua com concluido=true.':'Você não enviou ações nem concluiu. Continue ou conclua (concluido=true).'})}
+    if(!done&&!summary){task.s='limite';summary='Atingi o limite de passos. Diga "continue" para eu seguir.';addMsg('n',summary,true)}
+  }catch(e){if(e instanceof Stop||e.name==='AbortError'){task.s='interrompida';summary='Execução interrompida.';addMsg('n','⛔ Execução interrompida por você.',true,null,null,'e')}else{task.s='erro';summary='Erro: '+e.message;addMsg('n','⚠ '+esc(e.message),true,null,null,'e')}}
+  finally{mem.tarefas=[...mem.tarefas.slice(-19),{...task,r:summary}];mem.chat=[...mem.chat.slice(-11),{p:'usuário',t:text},{p:'nexus',t:summary}];save();busy=false;ui(false);setStatus('')}}
+
+/* ---------- interface ---------- */
+function addMsg(cls,html,raw=true,fn,label,extra=''){const d=document.createElement('div');d.className='m '+cls+' '+extra;d.innerHTML=html;if(fn){const b=document.createElement('button');b.textContent=label;b.style.cssText='display:block;margin-top:8px';b.onclick=fn;d.appendChild(b)}$('#chat').appendChild(d);d.scrollIntoView({block:'end'})}
+const ICON={executando:'▶',ok:'✔',erro:'✖',aguardando:'🔒',recusado:'🚫'};
+function step(k,desc,s,extra){let e=$('#s'+k);if(!e){e=document.createElement('div');e.id='s'+k;$('#st').appendChild(e)}e.textContent=`${ICON[s]||'•'} ${desc}${extra?' — '+extra:''}`;e.scrollIntoView({block:'end'})}
+function log(t,c=''){const e=document.createElement('div');e.className=c;e.style.whiteSpace='pre-wrap';e.textContent=t;$('#st').appendChild(e)}
+function setStatus(t){$('#ex summary').textContent='⚙ Execução'+(t?' · '+t:'')}
+function ui(b){$('#stop').style.display=b?'block':'none';$('#go').disabled=b;$('#in').disabled=b}
+function stopAll(){stopped=true;ctl?.abort();speechSynthesis?.cancel();rec?.stop?.()}
+$('#stop').onclick=stopAll;
+$('#f').onsubmit=e=>{e.preventDefault();const t=$('#in').value.trim();if(t){$('#in').value='';run(t)}};
+/* voz */
+function speak(t){if(!cfg.falar||!('speechSynthesis'in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(t).replace(/[*#_`]/g,'').slice(0,400));u.lang='pt-BR';const v=speechSynthesis.getVoices().find(v=>v.lang.startsWith('pt'));if(v)u.voice=v;speechSynthesis.speak(u)}catch{}}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec;
+$('#mic').onclick=async()=>{const N=window.Capacitor?.isNativePlatform?.()&&window.Capacitor.Plugins.SpeechRecognition;if(N&&!busy){try{await N.requestPermissions();const r=await N.start({language:'pt-BR',maxResults:1,prompt:'Fale o comando',popup:true});const t=r?.matches?.[0];if(t)run(t)}catch(e){toast('Microfone: '+(e.message||e))}return}if(!SR)return toast('Voz não suportada neste navegador (use Chrome/Safari)');if(busy)return;rec=new SR();rec.lang='pt-BR';rec.onresult=e=>{const t=e.results[0][0].transcript;$('#in').value='';run(t)};rec.onerror=e=>toast('Microfone: '+e.error);rec.onstart=()=>$('#mic').textContent='🔴';rec.onend=()=>$('#mic').textContent='🎤';rec.start()};
+/* configurações */
+function openCfg(){$('#cp').value=cfg.prov;$('#ck').value=cfg.key;$('#cm').value=cfg.modelo;$('#cu').value=cfg.url;$('#cf').checked=cfg.falar;$('#cc').checked=cfg.cuidadoso;$('#cl').checked=cfg.plano;cpv();$('#cfg').showModal()}
+function cpv(){const p=PRE[$('#cp').value];$('#chelp').textContent=p.help;const g=$('#cp').value==='gemini';$('#cu').style.display=$('#clu').style.display=g?'none':'block'}
+$('#cp').onchange=()=>{const p=PRE[$('#cp').value];$('#cm').value=p.modelo;$('#cu').value=p.url;cpv()};
+function readCfg(){cfg={...cfg,prov:$('#cp').value,key:$('#ck').value.trim(),modelo:$('#cm').value.trim(),url:$('#cu').value.trim(),falar:$('#cf').checked,cuidadoso:$('#cc').checked,plano:$('#cl').checked}}
+$('#bc').onclick=openCfg;$('#cs').onclick=()=>{readCfg();save();$('#cfg').close();toast('Salvo')};
+$('#ct').onclick=async()=>{readCfg();save();ctl=new AbortController();try{const r=await llm('Responda só: ok',[{role:'user',content:'teste'}],false);toast('✔ IA respondeu: '+trunc(r,30))}catch(e){toast('✖ '+trunc(e.message,90))}};
+/* memória */
+function openMem(){const b=$('#mb');b.innerHTML='';const sec=(t,items)=>{b.insertAdjacentHTML('beforeend',`<h3>${t}</h3>`);if(!items.length)b.insertAdjacentHTML('beforeend','<small>(vazio)</small>');items.forEach(([txt,del,dl])=>{const r=document.createElement('div');r.className='it';r.innerHTML=`<span>${esc(trunc(txt,90))}</span>`;if(dl){const x=document.createElement('button');x.textContent='⬇';x.onclick=dl;r.appendChild(x)}const x=document.createElement('button');x.textContent='🗑';x.onclick=()=>{del();save();openMem()};r.appendChild(x);b.appendChild(r)})};
+  sec('Preferências',Object.entries(mem.prefs).map(([k,v])=>[`${k}: ${v}`,()=>delete mem.prefs[k]]));
+  sec('Projetos',mem.projetos.map(p=>[`${p.nome} (${p.status})`,()=>mem.projetos=mem.projetos.filter(x=>x!==p)]));
+  sec('Rotinas',mem.rotinas.map(p=>[`${p.nome}: ${p.instrucao}`,()=>mem.rotinas=mem.rotinas.filter(x=>x!==p)]));
+  sec('Notas',mem.notas.map(n=>[n.titulo,()=>mem.notas=mem.notas.filter(x=>x!==n)]));
+  sec('Arquivos',mem.arquivos.map(f=>[f.nome,()=>mem.arquivos=mem.arquivos.filter(x=>x!==f),()=>baixar(f)]));
+  sec('Últimas tarefas',mem.tarefas.slice().reverse().slice(0,8).map(t=>[`${t.c} [${t.s}]`,()=>mem.tarefas=mem.tarefas.filter(x=>x!==t)]));$('#mem').showModal()}
+$('#bm').onclick=openMem;$('#mc').onclick=()=>$('#mem').close();
+$('#mx').onclick=async()=>{if(await dlg('Apagar tudo?','Remove memória, notas e arquivos deste aparelho.',{ok:'Apagar',no:'Cancelar'})){mem={prefs:{},projetos:[],rotinas:[],notas:[],arquivos:[],chat:[],tarefas:[]};save();openMem()}};
+/* início */
+addMsg('n','Olá! Sou a <b>NEXUS</b>. Peça uma tarefa por texto ou voz.',true);
+$('#chat').insertAdjacentHTML('beforeend','<div id="sug"></div>');
+['Pesquise sobre inteligência artificial e faça um resumo','Crie uma planilha de controle financeiro','Crie uma nota com minha lista de compras'].forEach(s=>{const b=document.createElement('button');b.textContent=s;b.onclick=()=>run(s);$('#sug').appendChild(b)});
+if(!cfg.key)setTimeout(openCfg,400);
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
