@@ -1,5 +1,18 @@
 package com.nexus.ai;
 
+import android.app.RemoteInput;
+import android.content.ContentValues;
+import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
+import androidx.core.app.NotificationManagerCompat;
+import java.io.ByteArrayOutputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+
 import android.app.Activity;
 import android.app.WallpaperManager;
 import android.content.SharedPreferences;
@@ -245,5 +258,206 @@ public class NexusDevicePlugin extends Plugin {
     OverlayService.resData = r.getData();
     ContextCompat.startForegroundService(getContext(), new Intent(getContext(), OverlayService.class));
     call.resolve();
+  }
+
+  private Uri save(byte[] d, String nome, String mime, boolean video) throws Exception {
+    if (Build.VERSION.SDK_INT < 29) throw new Exception("Precisa do Android 10 ou superior");
+    ContentValues v = new ContentValues();
+    v.put(MediaStore.MediaColumns.DISPLAY_NAME, nome);
+    v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+    v.put(MediaStore.MediaColumns.RELATIVE_PATH, (video ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES) + "/NEXUS");
+    Uri u = getContext().getContentResolver().insert(video ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI : MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+    if (u == null) throw new Exception("Não consegui criar o arquivo na galeria");
+    OutputStream os = getContext().getContentResolver().openOutputStream(u);
+    os.write(d);
+    os.close();
+    return u;
+  }
+
+  private Object[] fetch(String u) throws Exception {
+    for (int i = 0; i < 6; i++) {
+      HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
+      c.setInstanceFollowRedirects(false);
+      c.setConnectTimeout(20000);
+      c.setReadTimeout(60000);
+      c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
+      c.setRequestProperty("Accept", "image/*,text/html;q=0.8");
+      int code = c.getResponseCode();
+      if (code >= 300 && code < 400) {
+        String loc = c.getHeaderField("Location");
+        if (loc == null) break;
+        u = new URL(new URL(u), loc).toString();
+        continue;
+      }
+      if (code >= 400) throw new Exception("O site recusou o download (HTTP " + code + "). Redes sociais costumam bloquear.");
+      InputStream in = c.getInputStream();
+      ByteArrayOutputStream bo = new ByteArrayOutputStream();
+      byte[] b = new byte[8192];
+      int n;
+      long tot = 0;
+      while ((n = in.read(b)) > 0) {
+        bo.write(b, 0, n);
+        tot += n;
+        if (tot > 25000000) throw new Exception("Arquivo grande demais");
+      }
+      String ct = c.getContentType();
+      return new Object[] { bo.toByteArray(), ct == null ? "" : ct.toLowerCase() };
+    }
+    throw new Exception("Muitos redirecionamentos");
+  }
+
+  @PluginMethod
+  public void saveMedia(PluginCall call) {
+    try {
+      byte[] d = Base64.decode(call.getString("base64"), Base64.DEFAULT);
+      String mime = call.getString("mime", "image/png");
+      Uri u = save(d, call.getString("nome", "nexus"), mime, mime.startsWith("video"));
+      JSObject r = new JSObject();
+      r.put("uri", u.toString());
+      call.resolve(r);
+    } catch (Exception e) {
+      call.reject(String.valueOf(e.getMessage()));
+    }
+  }
+
+  @PluginMethod
+  public void downloadImage(PluginCall call) {
+    try {
+      String url = call.getString("url");
+      byte[] data = null;
+      String mime = "";
+      String[] pats = {
+        "<meta[^>]+(?:property|name)=[\"'](?:og:image|twitter:image)[\"'][^>]*content=[\"']([^\"']+)[\"']",
+        "<meta[^>]+content=[\"']([^\"']+)[\"'][^>]+(?:property|name)=[\"'](?:og:image|twitter:image)[\"']"
+      };
+      for (int tries = 0; tries < 2; tries++) {
+        Object[] r = fetch(url);
+        data = (byte[]) r[0];
+        mime = (String) r[1];
+        if (mime.startsWith("image/")) break;
+        String html = new String(data, "UTF-8");
+        String found = null;
+        for (String p : pats) {
+          Matcher m = Pattern.compile(p, Pattern.CASE_INSENSITIVE).matcher(html);
+          if (m.find()) { found = m.group(1); break; }
+        }
+        if (found == null) throw new Exception("O link não é uma imagem direta e a página não oferece imagem pública.");
+        url = found.replace("&amp;", "&");
+        mime = "";
+      }
+      if (!mime.startsWith("image/")) throw new Exception("Não foi possível obter uma imagem desse link.");
+      mime = mime.split(";")[0].trim();
+      String ext = mime.contains("png") ? "png" : mime.contains("webp") ? "webp" : mime.contains("gif") ? "gif" : "jpg";
+      String nome = call.getString("nome", "");
+      if (nome == null || nome.isEmpty()) nome = "nexus_" + System.currentTimeMillis();
+      if (!nome.toLowerCase().matches(".*\\.(png|jpg|jpeg|webp|gif)$")) nome = nome + "." + ext;
+      Uri u = save(data, nome, mime, false);
+      BitmapFactory.Options o = new BitmapFactory.Options();
+      o.inJustDecodeBounds = true;
+      BitmapFactory.decodeByteArray(data, 0, data.length, o);
+      o.inSampleSize = Math.max(1, Math.max(o.outWidth, o.outHeight) / 1080);
+      o.inJustDecodeBounds = false;
+      Bitmap bm = BitmapFactory.decodeByteArray(data, 0, data.length, o);
+      JSObject res = new JSObject();
+      res.put("uri", u.toString());
+      res.put("nome", nome);
+      if (bm != null) {
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        bm.compress(Bitmap.CompressFormat.JPEG, 80, bo);
+        res.put("thumb", Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP));
+      }
+      call.resolve(res);
+    } catch (Exception e) {
+      call.reject(String.valueOf(e.getMessage()));
+    }
+  }
+
+  @PluginMethod
+  public void notifOk(PluginCall call) {
+    JSObject r = new JSObject();
+    r.put("ok", NotificationManagerCompat.getEnabledListenerPackages(getContext()).contains(getContext().getPackageName()));
+    call.resolve(r);
+  }
+
+  @PluginMethod
+  public void openNotifAccess(PluginCall call) {
+    go(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+    call.resolve();
+  }
+
+  @PluginMethod
+  public void waList(PluginCall call) {
+    JSArray a = new JSArray();
+    synchronized (NexusNotifListener.MSGS) {
+      for (NexusNotifListener.Msg m : NexusNotifListener.MSGS.values()) {
+        JSObject o = new JSObject();
+        o.put("contato", m.contato);
+        o.put("texto", m.texto);
+        o.put("podeResponder", m.acao != null);
+        a.put(o);
+      }
+    }
+    JSObject r = new JSObject();
+    r.put("msgs", a);
+    call.resolve(r);
+  }
+
+  @PluginMethod
+  public void waReply(PluginCall call) {
+    try {
+      String c = call.getString("contato", "").toLowerCase();
+      String t = call.getString("texto", "");
+      NexusNotifListener.Msg f = null;
+      synchronized (NexusNotifListener.MSGS) {
+        for (NexusNotifListener.Msg m : NexusNotifListener.MSGS.values()) {
+          if (m.contato.toLowerCase().contains(c)) f = m;
+        }
+      }
+      if (f == null || f.acao == null) { call.reject("Essa conversa não aceita resposta agora (a notificação já sumiu). Peça para a pessoa mandar outra mensagem."); return; }
+      RemoteInput[] ri = f.acao.getRemoteInputs();
+      Bundle b = new Bundle();
+      for (RemoteInput x : ri) b.putCharSequence(x.getResultKey(), t);
+      Intent i = new Intent();
+      RemoteInput.addResultsToIntent(ri, i, b);
+      f.acao.actionIntent.send(getContext(), 0, i);
+      call.resolve();
+    } catch (Exception e) {
+      call.reject(String.valueOf(e.getMessage()));
+    }
+  }
+
+  @PluginMethod
+  public void waOpen(PluginCall call) {
+    try {
+      String num = call.getString("numero", "").replaceAll("[^0-9]", "");
+      go(new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + num + "?text=" + Uri.encode(call.getString("texto", "")))));
+      call.resolve();
+    } catch (Exception e) {
+      call.reject(String.valueOf(e.getMessage()));
+    }
+  }
+
+  @PluginMethod
+  public void waShare(PluginCall call) {
+    try {
+      Intent i = new Intent(Intent.ACTION_SEND);
+      String uri = call.getString("uri");
+      String t = call.getString("texto");
+      String num = call.getString("numero");
+      if (uri != null && !uri.isEmpty()) {
+        i.setType(call.getString("tipo", "image/*"));
+        i.putExtra(Intent.EXTRA_STREAM, Uri.parse(uri));
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+      } else {
+        i.setType("text/plain");
+      }
+      if (t != null && !t.isEmpty()) i.putExtra(Intent.EXTRA_TEXT, t);
+      if (num != null && !num.isEmpty()) i.putExtra("jid", num.replaceAll("[^0-9]", "") + "@s.whatsapp.net");
+      i.setPackage("com.whatsapp");
+      go(i);
+      call.resolve();
+    } catch (Exception e) {
+      call.reject("WhatsApp não encontrado ou recusou: " + e.getMessage());
+    }
   }
 }

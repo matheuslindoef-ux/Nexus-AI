@@ -63,7 +63,7 @@ public class OverlayService extends Service {
   boolean panelOn, boxOn, voice = true, busy;
   volatile boolean auto;
   TextToSpeech tts;
-  final Runnable hideBox = () -> { if (boxOn) { try { wm.removeView(box); } catch (Exception e) {} boxOn = false; } };
+  final Runnable hideBox = () -> { if (boxOn && wm != null) { try { wm.removeView(box); } catch (Exception e) {} } boxOn = false; };
 
   @Override public IBinder onBind(Intent i) { return null; }
 
@@ -223,11 +223,12 @@ public class OverlayService extends Service {
   }
 
   void setBubble(boolean on) {
-    ui.post(() -> { bubble.setText(on ? "■" : "N"); bubble.setBackground(shape(on ? 0xFFFF3B5C : 0xFF00E5FF, true, 0)); });
+    ui.post(() -> { if (wm == null || bubble == null) return; bubble.setText(on ? "■" : "N"); bubble.setBackground(shape(on ? 0xFFFF3B5C : 0xFF00E5FF, true, 0)); });
   }
 
   void show(String t) {
     ui.post(() -> {
+      if (wm == null) return;
       if (box == null) {
         box = new TextView(this);
         box.setTextColor(Color.WHITE);
@@ -362,9 +363,14 @@ public class OverlayService extends Service {
 
   @Override public void onDestroy() {
     auto = false;
-    hidePanel();
-    ui.post(hideBox);
-    try { if (bubble != null) wm.removeView(bubble); } catch (Exception e) {}
+    ui.removeCallbacksAndMessages(null);
+    if (wm != null) {
+      try { if (panelOn) wm.removeView(panel); } catch (Exception e) {}
+      try { if (boxOn) wm.removeView(box); } catch (Exception e) {}
+      try { if (bubble != null) wm.removeView(bubble); } catch (Exception e) {}
+    }
+    panelOn = false;
+    boxOn = false;
     try { if (vd != null) vd.release(); if (ir != null) ir.close(); if (mp != null) mp.stop(); } catch (Exception e) {}
     if (tts != null) tts.shutdown();
     wm = null;
