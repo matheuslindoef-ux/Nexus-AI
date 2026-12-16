@@ -33,7 +33,7 @@ h3{margin:14px 0 4px;color:var(--a);font-size:15px}small{color:var(--m)}
 :root[data-x]{}
 @media (prefers-color-scheme:light){:root{--bg:#f3f6ff;--p:#fff;--b:#c9d3f2;--t:#0e1530;--m:#55608a;--a:#0077b6}.u{background:#cfe3ff}button.pri{color:#fff}}
 </style></head><body>
-<header><h1>NEXUS AI</h1><button id="bm">🧠</button><button id="bc">⚙</button></header>
+<header><h1>NEXUS AI</h1><button id="bb">🫧</button><button id="bm">🧠</button><button id="bc">⚙</button></header>
 <div id="chat"></div>
 <details id="ex" open><summary>⚙ Execução</summary><div id="st"></div></details>
 <button id="stop">⛔ PARAR TUDO</button>
@@ -55,6 +55,7 @@ h3{margin:14px 0 4px;color:var(--a);font-size:15px}small{color:var(--m)}
 <dialog id="mem"><b>🧠 Memória e arquivos</b><div id="mb"></div><div class="row"><button id="mx">Apagar tudo</button><button class="pri" id="mc">Fechar</button></div></dialog>
 <div id="toast"></div>
 
+<script src="pptxgen.bundle.js"></script>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(https?:\/\/[^\s<)]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/\n/g,'<br>');
@@ -67,6 +68,8 @@ function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';se
 let busy=false,stopped=false,ctl=null;
 class Stop extends Error{}
 const chk=()=>{if(stopped)throw new Stop('parado')};
+const _pl={};const plug=n=>{try{if(!window.Capacitor?.isNativePlatform?.())return null;return _pl[n]||(_pl[n]=window.Capacitor.registerPlugin(n))}catch{return null}};
+const norm=t=>String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 /* ---------- diálogo ---------- */
@@ -101,7 +104,9 @@ const uniq=(n,list,key='nome')=>{let b=n,i=2;const [s,e]=n.includes('.')?[n.slic
 const safeName=(n,ext)=>{n=String(n||'arquivo').replace(/[\\/:*?"<>|]/g,'-').trim();return n.toLowerCase().endsWith(ext)?n:n+ext};
 const findF=n=>mem.arquivos.find(f=>f.nome.toLowerCase()===String(n).toLowerCase())||mem.arquivos.find(f=>f.nome.toLowerCase().includes(String(n).toLowerCase()));
 const csv=(c,l)=>[c,...l].map(r=>(Array.isArray(r)?r:[r]).map(x=>`"${String(x??'').replace(/"/g,'""')}"`).join(';')).join('\r\n');
-function baixar(f){const P=window.Capacitor?.isNativePlatform?.()&&window.Capacitor.Plugins;if(P?.Filesystem&&P?.Share){(async()=>{try{const w=await P.Filesystem.writeFile({path:f.nome,data:(f.bom?'\ufeff':'')+f.conteudo,directory:'CACHE',encoding:'utf8'});await P.Share.share({title:f.nome,url:w.uri})}catch(e){toast('Erro ao compartilhar')}})();return}const blob=new Blob([f.bom?'\ufeff'+f.conteudo:f.conteudo],{type:f.mime}),file=new File([blob],f.nome,{type:f.mime});
+function baixar(f){const FS=plug('Filesystem'),SH=plug('Share');
+  if(FS&&SH){(async()=>{try{const w=await FS.writeFile({path:f.nome,data:f.b64||((f.bom?'\ufeff':'')+f.conteudo),directory:'CACHE',...(f.b64?{}:{encoding:'utf8'})});await SH.share({title:f.nome,url:w.uri})}catch(e){toast('Erro ao compartilhar')}})();return}
+  const blob=f.b64?new Blob([Uint8Array.from(atob(f.b64),c=>c.charCodeAt(0))],{type:f.mime}):new Blob([f.bom?'\ufeff'+f.conteudo:f.conteudo],{type:f.mime}),file=new File([blob],f.nome,{type:f.mime});
   if(navigator.canShare?.({files:[file]}))navigator.share({files:[file]}).catch(()=>{});else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=f.nome;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}}
 function addFile(f){f.nome=uniq(f.nome,mem.arquivos);mem.arquivos.push(f);save();addMsg('n',`📁 Arquivo criado: <b>${esc(f.nome)}</b>`,true,()=>baixar(f),'⬇ Baixar / compartilhar');return f.nome}
 
@@ -126,9 +131,33 @@ tool('criar_planilha','Cria planilha (.csv, abre no Excel/Planilhas)',{nome:'nom
 tool('planilha_adicionar_linhas','Acrescenta linhas a uma planilha criada',{nome:'nome',linhas:'lista de listas'},'baixo',({nome,linhas})=>{const f=findF(nome);if(!f)throw new Error('Planilha não encontrada');f.conteudo+='\r\n'+csv([],arr(linhas)).replace(/^\r\n/,'');save();return 'Linhas adicionadas a '+f.nome});
 tool('criar_documento','Cria documento (.doc, abre no Word/Docs)',{nome:'nome',titulo:'título',texto:'texto; parágrafos separados por linha em branco'},'baixo',({nome,titulo,texto})=>'Criado: '+addFile({nome:safeName(nome,'.doc'),mime:'application/msword',conteudo:`<html><head><meta charset="utf-8"></head><body><h1>${esc(titulo)}</h1>${String(texto).split(/\n+/).map(p=>`<p>${esc(p)}</p>`).join('')}</body></html>`}));
 tool('listar_arquivos','Lista arquivos criados pela NEXUS',{},'leitura',()=>mem.arquivos.map(f=>f.nome).join('\n')||'(nenhum)');
-tool('ler_arquivo','Lê o conteúdo de um arquivo criado',{nome:'nome',max_chars:'padrão 6000'},'leitura',({nome,max_chars})=>{const f=findF(nome);if(!f)throw new Error('Arquivo não encontrado');return f.conteudo.slice(0,+max_chars||6000)});
+tool('ler_arquivo','Lê o conteúdo de um arquivo criado',{nome:'nome',max_chars:'padrão 6000'},'leitura',({nome,max_chars})=>{const f=findF(nome);if(!f)throw new Error('Arquivo não encontrado');if(f.b64)return '(arquivo binário .pptx: não é legível como texto)';return f.conteudo.slice(0,+max_chars||6000)});
 tool('apagar_arquivo','Apaga um arquivo criado',{nome:'nome'},'alto',({nome})=>{const f=findF(nome);if(!f)throw new Error('Arquivo não encontrado');mem.arquivos=mem.arquivos.filter(x=>x!==f);save();return 'Apagado: '+f.nome});
 tool('lembrete','Agenda um aviso (funciona com o app aberto)',{minutos:'número',texto:'mensagem'},'medio',async({minutos,texto})=>{if('Notification'in window&&Notification.permission==='default')await Notification.requestPermission();setTimeout(()=>{try{new Notification('NEXUS',{body:texto})}catch{}toast('⏰ '+texto);speak(texto)},Math.max(.1,+minutos)*60000);return `Aviso em ${minutos} min (mantenha o app aberto).`});
+tool('criar_apresentacao','Cria apresentação de slides REAL (.pptx; abre no PowerPoint/Google Slides)',{nome:'nome',titulo:'título da capa',subtitulo:'opcional',slides:'lista de {"titulo":"..","topicos":["..",".."]}',tema:'escuro|claro'},'baixo',async({nome,titulo,subtitulo,slides,tema})=>{
+  if(!window.PptxGenJS)throw new Error('Biblioteca de slides não carregada. Use o app APK da versão 2.');
+  const L=tema==='claro',bg=L?'FFFFFF':'0A0E1A',tx=L?'1A2140':'FFFFFF',ac=L?'0077B6':'00E5FF',p=new PptxGenJS();p.layout='LAYOUT_16x9';
+  let s=p.addSlide();s.background={color:bg};s.addText(String(titulo||nome),{x:.6,y:1.7,w:8.8,h:1.4,fontSize:38,bold:true,color:ac,align:'center'});if(subtitulo)s.addText(String(subtitulo),{x:.6,y:3.2,w:8.8,h:.8,fontSize:20,color:tx,align:'center'});
+  for(const sl of arr(slides)){s=p.addSlide();s.background={color:bg};s.addText(String(sl.titulo||''),{x:.6,y:.3,w:8.8,h:.9,fontSize:28,bold:true,color:ac});s.addText((sl.topicos||[]).map(t=>({text:String(t),options:{bullet:true,breakLine:true}})),{x:.7,y:1.4,w:8.6,h:3.8,fontSize:20,color:tx,valign:'top',paraSpaceAfter:8})}
+  const b64=await p.write({outputType:'base64'});
+  return 'Criada: '+addFile({nome:safeName(nome,'.pptx'),mime:'application/vnd.openxmlformats-officedocument.presentationml.presentation',b64,conteudo:''})});
+const dev=()=>{const D=plug('NexusDevice');if(!D)throw new Error('Esta função só existe no app Android instalado (APK v2), não no navegador.');return D};
+tool('mudar_plano_de_fundo','Troca o papel de parede do celular. Gera imagem com as cores (liso/gradiente/bolhas) ou usa uma imagem por link',{onde:'inicio|bloqueio|ambos',cor1:'#hex',cor2:'#hex',estilo:'liso|gradiente|bolhas',texto:'opcional, escrito no centro',url:'link direto de imagem (opcional; substitui as cores)'},'medio',async({onde,cor1,cor2,estilo,texto,url})=>{
+  const D=dev(),o={onde:onde||'ambos'};
+  if(url)o.url=url;else{const c=document.createElement('canvas');c.width=1080;c.height=2340;const g=c.getContext('2d'),a=cor1||'#0a0e1a',b=cor2||a,f=g.createLinearGradient(0,0,1080,2340);f.addColorStop(0,a);f.addColorStop(1,estilo==='liso'?a:b);g.fillStyle=f;g.fillRect(0,0,1080,2340);
+    if(estilo==='bolhas'){for(let i=0;i<24;i++){g.globalAlpha=.08+Math.random()*.12;g.fillStyle='#fff';g.beginPath();g.arc(Math.random()*1080,Math.random()*2340,40+Math.random()*180,0,7);g.fill()}g.globalAlpha=1}
+    if(texto){g.fillStyle='#fff';g.font='bold 90px sans-serif';g.textAlign='center';g.shadowColor='#0008';g.shadowBlur=12;g.fillText(String(texto).slice(0,30),540,1170)}
+    o.base64=c.toDataURL('image/png').split(',')[1]}
+  await D.setWallpaper(o);return 'Plano de fundo alterado ('+o.onde+').'});
+tool('listar_apps','Lista os apps instalados no celular',{},'leitura',async()=>(await dev().listApps()).apps.map(a=>a.nome).join(', '));
+tool('abrir_app','Abre um app instalado pelo nome',{nome:'nome do app'},'baixo',async({nome})=>{const L=(await dev().listApps()).apps,n=norm(nome),a=L.find(x=>norm(x.nome)===n)||L.find(x=>norm(x.nome).includes(n));if(!a)throw new Error('App não encontrado. Use listar_apps.');await dev().openApp({pacote:a.pacote});return 'Abri '+a.nome});
+tool('criar_alarme','Cria alarme no relógio do celular',{hora:'0-23',minuto:'0-59',mensagem:'rótulo'},'medio',async({hora,minuto,mensagem})=>{await dev().setAlarm({hora:+hora,minuto:+minuto||0,mensagem:mensagem||'NEXUS'});return `Alarme criado para ${hora}:${String(+minuto||0).padStart(2,'0')}`});
+tool('criar_temporizador','Inicia um temporizador no relógio do celular',{segundos:'número',mensagem:'rótulo'},'baixo',async({segundos,mensagem})=>{await dev().setTimer({segundos:+segundos,mensagem:mensagem||'NEXUS'});return 'Temporizador iniciado.'});
+tool('lanterna','Liga ou desliga a lanterna',{ligar:'true|false'},'baixo',async({ligar})=>{await dev().torch({ligado:ligar!==false&&ligar!=='false'});return 'Lanterna '+(ligar!==false&&ligar!=='false'?'ligada':'desligada')});
+tool('volume','Ajusta o volume de mídia',{percentual:'0 a 100'},'baixo',async({percentual})=>{await dev().setVolume({percentual:Math.max(0,Math.min(100,+percentual))});return 'Volume ajustado.'});
+tool('abrir_configuracoes','Abre uma tela de configurações (o usuário toca nos interruptores)',{tela:'wifi|bluetooth|tela|som|bateria|apps|geral'},'baixo',async({tela})=>{await dev().openSettings({tela:tela||'geral'});return 'Configurações abertas.'});
+tool('ligar','Abre o discador com o número (o usuário toca em ligar)',{numero:'telefone'},'medio',async({numero})=>{await dev().dial({numero:String(numero)});return 'Discador aberto.'});
+tool('enviar_sms','Abre o SMS pronto com texto (o usuário toca em enviar)',{numero:'telefone',texto:'mensagem'},'medio',async({numero,texto})=>{await dev().sms({numero:String(numero),texto:String(texto)});return 'SMS preparado; o usuário precisa tocar em enviar.'});
 tool('lembrar','Guarda preferência que o USUÁRIO pediu (nunca senhas)',{chave:'nome',valor:'valor'},'baixo',({chave,valor})=>{mem.prefs[chave]=valor;save();return 'Lembrado.'});
 tool('esquecer','Remove item da memória',{chave:'nome'},'baixo',({chave})=>{delete mem.prefs[chave];save();return 'Esquecido.'});
 tool('listar_memoria','Lista memória',{},'leitura',()=>JSON.stringify({prefs:mem.prefs,projetos:mem.projetos,rotinas:mem.rotinas}));
@@ -139,7 +168,7 @@ const descTools=()=>Object.entries(T).map(([n,t])=>`- ${n}(${Object.entries(t.p)
 
 /* ---------- agente ---------- */
 const SYS=`Você é a NEXUS AI, agente autônomo em um CELULAR (app web). Fala português do Brasil. Você EXECUTA tarefas chamando ferramentas: planejar → executar → ler resultados → verificar → corrigir → concluir.
-Você NÃO controla outros apps nem a tela do celular: só usa as ferramentas abaixo (notas, arquivos, planilhas, documentos, pesquisa e leitura web, links, lembretes, memória). Se o pedido exigir algo fora disso, diga com honestidade o que não dá e ofereça a alternativa mais próxima (ex.: criar a planilha e mostrar para baixar).
+Você usa SOMENTE as ferramentas abaixo: arquivos (planilha .csv, documento, apresentação .pptx), notas, pesquisa/leitura web, memória e, no app Android, controle do celular (papel de parede, abrir apps, alarme, temporizador, lanterna, volume, configurações, discador, SMS). Você NÃO lê nem toca na tela de outros apps, e não liga Wi-Fi/Bluetooth sozinha (abra as configurações). Ligar e SMS só preparam a tela: o usuário toca em enviar. Se o pedido exigir algo fora disso, diga com honestidade e ofereça a alternativa mais próxima. Para apresentações, crie conteúdo real e útil (5 a 8 slides, 3 a 5 tópicos curtos cada).
 FORMATO OBRIGATÓRIO: responda SOMENTE com um objeto JSON válido:
 {"pensamento":"curto","plano":["passo"],"acoes":[{"ferramenta":"nome","args":{},"descricao":"frase curta"}],"concluido":false,"resposta":"","fala":""}
 - "plano": só na PRIMEIRA resposta de tarefas com várias etapas; depois [].
@@ -199,11 +228,15 @@ function setStatus(t){$('#ex summary').textContent='⚙ Execução'+(t?' · '+t:
 function ui(b){$('#stop').style.display=b?'block':'none';$('#go').disabled=b;$('#in').disabled=b}
 function stopAll(){stopped=true;ctl?.abort();speechSynthesis?.cancel();rec?.stop?.()}
 $('#stop').onclick=stopAll;
-$('#f').onsubmit=e=>{e.preventDefault();const t=$('#in').value.trim();if(t){$('#in').value='';run(t)}};
+$('#f').onsubmit=e=>{e.preventDefault();const t=$('#in').value.trim();if(!t)return;$('#in').value='';if(norm(t)==='quemnaoxitanaobrilha'){segredo();return}run(t)};
+const sendCfg=()=>dev().setConfig({key:cfg.key,prov:cfg.prov,modelo:cfg.modelo,url:cfg.url||PRE[cfg.prov].url||'',secreto:LS.get('oculto',false)});
+async function bolha(){try{const D=dev();await sendCfg();if(!(await D.overlayOk()).ok){await D.openOverlay();toast('Ative "Sobrepor a outros apps" para a NEXUS e volte');return}await D.startBubble();toast('🫧 Bolinha ativa! Abra seu jogo.')}catch(e){toast(trunc(e.message||String(e),90))}}
+async function segredo(){const on=!LS.get('oculto',false);LS.set('oculto',on);try{const D=dev();await sendCfg();if(on&&!(await D.a11yOk()).ok){await D.openA11y();toast('🕶 Modo oculto liberado. Ative "NEXUS" em Acessibilidade.')}else toast(on?'🕶 Modo oculto liberado':'🕶 Modo oculto desligado')}catch(e){toast('🕶 '+(on?'liberado':'desligado')+' (precisa do app Android)')}}
+$('#bb').onclick=bolha;
 /* voz */
 function speak(t){if(!cfg.falar||!('speechSynthesis'in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(t).replace(/[*#_`]/g,'').slice(0,400));u.lang='pt-BR';const v=speechSynthesis.getVoices().find(v=>v.lang.startsWith('pt'));if(v)u.voice=v;speechSynthesis.speak(u)}catch{}}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec;
-$('#mic').onclick=async()=>{const N=window.Capacitor?.isNativePlatform?.()&&window.Capacitor.Plugins.SpeechRecognition;if(N&&!busy){try{await N.requestPermissions();const r=await N.start({language:'pt-BR',maxResults:1,prompt:'Fale o comando',popup:true});const t=r?.matches?.[0];if(t)run(t)}catch(e){toast('Microfone: '+(e.message||e))}return}if(!SR)return toast('Voz não suportada neste navegador (use Chrome/Safari)');if(busy)return;rec=new SR();rec.lang='pt-BR';rec.onresult=e=>{const t=e.results[0][0].transcript;$('#in').value='';run(t)};rec.onerror=e=>toast('Microfone: '+e.error);rec.onstart=()=>$('#mic').textContent='🔴';rec.onend=()=>$('#mic').textContent='🎤';rec.start()};
+$('#mic').onclick=async()=>{const N=plug('SpeechRecognition');if(N&&!busy){try{await N.requestPermissions();const r=await N.start({language:'pt-BR',maxResults:1,prompt:'Fale o comando',popup:true});const t=r?.matches?.[0];if(t)run(t)}catch(e){toast('Microfone: '+(e.message||e))}return}if(!SR)return toast('Voz não suportada neste navegador (use Chrome/Safari)');if(busy)return;rec=new SR();rec.lang='pt-BR';rec.onresult=e=>{const t=e.results[0][0].transcript;$('#in').value='';run(t)};rec.onerror=e=>toast('Microfone: '+e.error);rec.onstart=()=>$('#mic').textContent='🔴';rec.onend=()=>$('#mic').textContent='🎤';rec.start()};
 /* configurações */
 function openCfg(){$('#cp').value=cfg.prov;$('#ck').value=cfg.key;$('#cm').value=cfg.modelo;$('#cu').value=cfg.url;$('#cf').checked=cfg.falar;$('#cc').checked=cfg.cuidadoso;$('#cl').checked=cfg.plano;cpv();$('#cfg').showModal()}
 function cpv(){const p=PRE[$('#cp').value];$('#chelp').textContent=p.help;const g=$('#cp').value==='gemini';$('#cu').style.display=$('#clu').style.display=g?'none':'block'}
@@ -224,7 +257,7 @@ $('#mx').onclick=async()=>{if(await dlg('Apagar tudo?','Remove memória, notas e
 /* início */
 addMsg('n','Olá! Sou a <b>NEXUS</b>. Peça uma tarefa por texto ou voz.',true);
 $('#chat').insertAdjacentHTML('beforeend','<div id="sug"></div>');
-['Pesquise sobre inteligência artificial e faça um resumo','Crie uma planilha de controle financeiro','Crie uma nota com minha lista de compras'].forEach(s=>{const b=document.createElement('button');b.textContent=s;b.onclick=()=>run(s);$('#sug').appendChild(b)});
+['Crie uma apresentação sobre inteligência artificial','Mude meu plano de fundo para um gradiente azul e roxo','Abra o YouTube'].forEach(s=>{const b=document.createElement('button');b.textContent=s;b.onclick=()=>run(s);$('#sug').appendChild(b)});
 if(!cfg.key)setTimeout(openCfg,400);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
