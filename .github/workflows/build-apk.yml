@@ -18,16 +18,7 @@ jobs:
           cp index.html manifest.webmanifest icon.svg www/
           cp node_modules/pptxgenjs/dist/pptxgen.bundle.js www/ || cp node_modules/pptxgenjs/dist/pptxgen.min.js www/pptxgen.bundle.js
       - run: npx cap add android
-      - run: |
-          D=android/app/src/main/java/com/nexus/ai
-          R=android/app/src/main/res
-          M=android/app/src/main/AndroidManifest.xml
-          mkdir -p $D $R/xml
-          cp MainActivity.java NexusDevicePlugin.java OverlayService.java NexusAccessibility.java $D/
-          cp accessibility_config.xml $R/xml/
-          cp nexus_strings.xml $R/values/
-          sed -i 's#<application#<uses-permission android:name="android.permission.SET_WALLPAPER"/><uses-permission android:name="android.permission.SET_ALARM"/><uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries><application#' $M
-          sed -i 's#</application>#<service android:name="com.nexus.ai.OverlayService" android:exported="false" android:foregroundServiceType="mediaProjection"/><service android:name="com.nexus.ai.NexusAccessibility" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"><intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter><meta-data android:name="android.accessibilityservice" android:resource="@xml/accessibility_config"/></service></application>#' $M
+      - run: bash prepare.sh
       - run: npx cap sync android
       - run: chmod +x android/gradlew && cd android && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
