@@ -55,6 +55,7 @@ h3{margin:14px 0 4px;color:var(--a);font-size:15px}small{color:var(--m)}
 <dialog id="mem"><b>🧠 Memória e arquivos</b><div id="mb"></div><div class="row"><button id="mx">Apagar tudo</button><button class="pri" id="mc">Fechar</button></div></dialog>
 <div id="toast"></div>
 
+<script src="capacitor.js"></script>
 <script src="pptxgen.bundle.js"></script>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -68,7 +69,7 @@ function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';se
 let busy=false,stopped=false,ctl=null;
 class Stop extends Error{}
 const chk=()=>{if(stopped)throw new Stop('parado')};
-const _pl={};const plug=n=>{try{if(!window.Capacitor?.isNativePlatform?.())return null;return _pl[n]||(_pl[n]=window.Capacitor.registerPlugin(n))}catch{return null}};
+const _pl={};const nat=()=>!!(window.androidBridge||window.Capacitor?.isNativePlatform?.());const plug=n=>{try{if(!nat())return null;const C=window.Capacitor;if(!C)return null;return _pl[n]||(_pl[n]=C.registerPlugin?C.registerPlugin(n):(C.Plugins||{})[n]||null)}catch{return null}};
 const norm=t=>String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
@@ -141,7 +142,7 @@ tool('criar_apresentacao','Cria apresentação de slides REAL (.pptx; abre no Po
   for(const sl of arr(slides)){s=p.addSlide();s.background={color:bg};s.addText(String(sl.titulo||''),{x:.6,y:.3,w:8.8,h:.9,fontSize:28,bold:true,color:ac});s.addText((sl.topicos||[]).map(t=>({text:String(t),options:{bullet:true,breakLine:true}})),{x:.7,y:1.4,w:8.6,h:3.8,fontSize:20,color:tx,valign:'top',paraSpaceAfter:8})}
   const b64=await p.write({outputType:'base64'});
   return 'Criada: '+addFile({nome:safeName(nome,'.pptx'),mime:'application/vnd.openxmlformats-officedocument.presentationml.presentation',b64,conteudo:''})});
-const dev=()=>{const D=plug('NexusDevice');if(!D)throw new Error('Esta função só existe no app Android instalado (APK v2), não no navegador.');return D};
+const dev=()=>{const D=plug('NexusDevice');if(!D)throw new Error('Esta função só existe no app Android (APK). Diagnóstico: bridge='+!!window.androidBridge+' capacitor='+!!window.Capacitor+' registerPlugin='+!!window.Capacitor?.registerPlugin);return D};
 tool('mudar_plano_de_fundo','Troca o papel de parede do celular. Gera imagem com as cores (liso/gradiente/bolhas) ou usa uma imagem por link',{onde:'inicio|bloqueio|ambos',cor1:'#hex',cor2:'#hex',estilo:'liso|gradiente|bolhas',texto:'opcional, escrito no centro',url:'link direto de imagem (opcional; substitui as cores)'},'medio',async({onde,cor1,cor2,estilo,texto,url})=>{
   const D=dev(),o={onde:onde||'ambos'};
   if(url)o.url=url;else{const c=document.createElement('canvas');c.width=1080;c.height=2340;const g=c.getContext('2d'),a=cor1||'#0a0e1a',b=cor2||a,f=g.createLinearGradient(0,0,1080,2340);f.addColorStop(0,a);f.addColorStop(1,estilo==='liso'?a:b);g.fillStyle=f;g.fillRect(0,0,1080,2340);

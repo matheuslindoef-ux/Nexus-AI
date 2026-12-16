@@ -12,5 +12,8 @@
  },
  "devDependencies": {
   "@capacitor/cli": "^6.1.0"
+ },
+ "scripts": {
+  "postinstall": "mkdir -p www && cp node_modules/@capacitor/core/dist/capacitor.js www/capacitor.js || true"
  }
 }
